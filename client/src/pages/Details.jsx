@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { api } from "../api.js";
 import MapView from "../components/MapView.jsx";
 import CategoryIcon from "../components/CategoryIcon.jsx";
@@ -7,11 +7,14 @@ import { formatShortDate } from "../components/ItemCard.jsx";
 
 export default function Details({ reload }) {
   const { id } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
+
   const [detail, setDetail] = useState(null);
   const [matches, setMatches] = useState({ confirmedMatch: null, matches: [] });
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [successMsg, setSuccessMsg] = useState(location.state?.success || "");
   const [photo, setPhoto] = useState(0);
   const [showClaim, setShowClaim] = useState(false);
   const [claimBusy, setClaimBusy] = useState(false);
@@ -32,23 +35,48 @@ export default function Details({ reload }) {
     }
   }, [id]);
 
-  useEffect(() => { setLoading(true); load(); }, [load]);
+  useEffect(() => {
+    setLoading(true);
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    if (location.state?.success) {
+      setSuccessMsg(location.state.success);
+      const t = setTimeout(() => setSuccessMsg(""), 6000);
+      return () => clearTimeout(t);
+    }
+  }, [location.state]);
 
   if (loading) return <div className="page">Loading...</div>;
-  if (!detail?.item) return <div className="page">Item not found. <Link to="/browse">Back</Link></div>;
+  if (!detail?.item) {
+    return (
+      <div className="page">
+        Item not found. <Link to="/browse" className="text-ok">Back to browse</Link>
+      </div>
+    );
+  }
 
   const { item, claims, myClaim } = detail;
   const isLostItem = item.type === "lost";
   const isArchived = Boolean(item.archived) || item.status === "returned";
-  const photos = item.images?.length ? item.images.map((i) => i.url) : item.imageUrl ? [item.imageUrl] : [];
+  const photos = item.images?.length
+    ? item.images.map((i) => i.url)
+    : item.imageUrl
+      ? [item.imageUrl]
+      : [];
+
   const refresh = () => Promise.all([load(), reload?.()]);
 
   async function startChat() {
     setChatBusy(true);
+    setMessage("");
     try {
       const c = await api("/messages/conversations", "POST", { itemId: id });
       navigate(`/messages/${c._id}`);
-    } catch (err) { setMessage(err.message); }
+    } catch (err) {
+      setMessage(err.message);
+    }
     setChatBusy(false);
   }
 
@@ -59,14 +87,22 @@ export default function Details({ reload }) {
     setMessage("");
     try {
       const fd = new FormData(form);
-      (item.secretQuestions || []).forEach((_, idx) => fd.set(`answer${idx}`, secretInputs[idx] || ""));
+      (item.secretQuestions || []).forEach((_, idx) =>
+        fd.set(`answer${idx}`, secretInputs[idx] || "")
+      );
       await api(`/items/${id}/claims`, "POST", fd);
       form.reset();
       setSecretInputs({});
       setShowClaim(false);
-      setMessage(isLostItem ? "Sent to the owner. They will verify your details." : "Claim submitted. The reporter will review your answers.");
+      setSuccessMsg(
+        isLostItem
+          ? "Sent to the owner. They will verify your details and approve to share contact."
+          : "Claim submitted. The reporter will review your answers."
+      );
       await refresh();
-    } catch (err) { setMessage(err.message); }
+    } catch (err) {
+      setMessage(err.message);
+    }
     setClaimBusy(false);
   }
 
@@ -74,34 +110,52 @@ export default function Details({ reload }) {
     const note = status === "rejected" ? prompt("Reason (optional):") || "" : "";
     try {
       await api(`/claims/${claimId}`, "PATCH", { status, reviewNote: note });
+      setSuccessMsg(status === "approved" ? "Claim approved. Share Claim Code / Handover PIN in person." : "Claim rejected.");
       await refresh();
-    } catch (err) { setMessage(err.message); }
+    } catch (err) {
+      setMessage(err.message);
+    }
   }
 
   async function completeHandover(claimId) {
     try {
-      const res = await api(`/claims/${claimId}/handover`, "POST", { handoverPin, claimCode });
+      const res = await api(`/claims/${claimId}/handover`, "POST", {
+        handoverPin,
+        claimCode,
+      });
       setHandoverPin("");
       setClaimCode("");
-      setMessage(res.message || "Handover verified. Item archived.");
+      setSuccessMsg(
+        res.message ||
+          "Handover verified. Item removed from listing and archived (compressed)."
+      );
       await refresh();
-    } catch (err) { setMessage(err.message); }
+    } catch (err) {
+      setMessage(err.message);
+    }
   }
 
   async function reportScam(claimId) {
     if (!confirm("Report this submission for scam / asking for money or OTP?")) return;
     try {
-      const res = await api(`/claims/${claimId}/report-scam`, "POST", { reason: "Asked for money or OTP" });
-      setMessage(res.message);
+      const res = await api(`/claims/${claimId}/report-scam`, "POST", {
+        reason: "Asked for money or OTP",
+      });
+      setSuccessMsg(res.message);
       await refresh();
-    } catch (err) { setMessage(err.message); }
+    } catch (err) {
+      setMessage(err.message);
+    }
   }
 
   async function matchAction(matchId, action) {
     try {
       await api(`/items/${id}/matches/${matchId}/${action}`, "POST");
+      setSuccessMsg(action === "confirm" ? "Match confirmed." : "Marked as not mine.");
       await refresh();
-    } catch (err) { setMessage(err.message); }
+    } catch (err) {
+      setMessage(err.message);
+    }
   }
 
   const contact = item.contact || "";
@@ -110,19 +164,27 @@ export default function Details({ reload }) {
 
   return (
     <div className="page">
-      <Link to={item.mine ? "/dashboard" : "/browse"} className="item-meta" style={{ display: "inline-block", marginBottom: 12 }}>
+      <Link
+        to={item.mine ? "/dashboard" : "/browse"}
+        className="item-meta"
+        style={{ display: "inline-block", marginBottom: 12 }}
+      >
         ← Back to {item.mine ? "dashboard" : "results"}
       </Link>
 
+      {successMsg && <div className="notice notice-ok">{successMsg}</div>}
+
       {!isArchived && (
         <div className="notice notice-warn">
-          <strong>Safety rule:</strong> Never send advance bKash/Nagad money, pay courier fees, or share OTP. Meet in public and verify Claim Code + Handover PIN in person.
+          <strong>Safety rule:</strong> Never send advance bKash/Nagad money, pay courier fees, or
+          share OTP. Meet in public and verify Claim Code + Handover PIN in person.
         </div>
       )}
 
       {isArchived && (
         <div className="notice notice-ok">
-          <strong>Delivered &amp; archived:</strong> Removed from public listing. Compressed copy is stored in Delivered list.
+          <strong>Delivered &amp; archived:</strong> Removed from public listing. Compressed copy is
+          stored in Delivered list.
         </div>
       )}
 
@@ -135,10 +197,17 @@ export default function Details({ reload }) {
               <CategoryIcon category={item.category} type={item.type} size={96} />
             )}
           </div>
+
           {photos.length > 1 && (
             <div className="gallery-thumbs">
               {photos.map((p, i) => (
-                <img key={i} src={p} alt="" className={i === photo ? "active" : ""} onClick={() => setPhoto(i)} />
+                <img
+                  key={i}
+                  src={p}
+                  alt=""
+                  className={i === photo ? "active" : ""}
+                  onClick={() => setPhoto(i)}
+                />
               ))}
             </div>
           )}
@@ -146,25 +215,42 @@ export default function Details({ reload }) {
 
         <div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-            <span className={`badge ${isLostItem ? "badge-lost" : "badge-found"}`}>{isLostItem ? "LOST" : "FOUND"}</span>
+            <span className={`badge ${isLostItem ? "badge-lost" : "badge-found"}`}>
+              {isLostItem ? "LOST" : "FOUND"}
+            </span>
             {isArchived && <span className="badge badge-returned">Delivered</span>}
             {item.status === "reserved" && <span className="badge badge-brand">Reserved</span>}
             {confirmed && <span className="badge badge-match">Match confirmed</span>}
           </div>
 
-          <h1 style={{ fontSize: "clamp(1.45rem, 2.6vw, 2rem)", margin: "0 0 10px" }}>{item.title}</h1>
+          <h1 style={{ fontSize: "clamp(1.45rem, 2.6vw, 2rem)", margin: "0 0 10px" }}>
+            {item.title}
+          </h1>
 
           <div className="detail-meta">
-            <div className="detail-meta-row"><span>Category</span><strong>{item.category || "Other"}</strong></div>
+            <div className="detail-meta-row">
+              <span>Category</span>
+              <strong>{item.category || "Other"}</strong>
+            </div>
             <div className="detail-meta-row">
               <span>Area</span>
-              <strong>{item.location}{item.upazila ? `, ${item.upazila}` : ""}{item.district ? `, ${item.district}` : ""}</strong>
+              <strong>
+                {item.location}
+                {item.upazila ? `, ${item.upazila}` : ""}
+                {item.district ? `, ${item.district}` : ""}
+              </strong>
             </div>
             <div className="detail-meta-row">
               <span>{isLostItem ? "Lost on" : "Found on"}</span>
-              <strong>{formatShortDate(item.date)}{item.approxTime ? `, ${item.approxTime}` : ""}</strong>
+              <strong>
+                {formatShortDate(item.date)}
+                {item.approxTime ? `, ${item.approxTime}` : ""}
+              </strong>
             </div>
-            <div className="detail-meta-row"><span>Reported by</span><strong>{item.owner?.name || "User"}</strong></div>
+            <div className="detail-meta-row">
+              <span>Reported by</span>
+              <strong>{item.owner?.name || "User"}</strong>
+            </div>
           </div>
 
           <p style={{ margin: "0 0 10px" }}>{item.description}</p>
@@ -178,7 +264,9 @@ export default function Details({ reload }) {
           )}
 
           {item.mine && item.privateDetails && (
-            <div className="notice notice-info"><strong>Private notes:</strong> {item.privateDetails}</div>
+            <div className="notice notice-info">
+              <strong>Private notes:</strong> {item.privateDetails}
+            </div>
           )}
 
           {/* Non-owner action buttons */}
@@ -200,14 +288,18 @@ export default function Details({ reload }) {
           )}
 
           {detail.canSeeContact && contact && (
-            <div className="notice notice-ok"><strong>Contact:</strong> {contact}</div>
+            <div className="notice notice-ok">
+              <strong>Contact:</strong> {contact}
+            </div>
           )}
 
           {/* Owner actions: ONLY Edit & Delete */}
           {item.mine && (
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "14px 0" }}>
               {!isArchived && (
-                <Link className="btn btn-secondary" to={`/items/${id}/edit`}>Edit</Link>
+                <Link className="btn btn-secondary" to={`/items/${id}/edit`}>
+                  Edit
+                </Link>
               )}
               <button
                 className="btn btn-danger"
@@ -225,18 +317,38 @@ export default function Details({ reload }) {
 
           {best && !isArchived && (
             <div className="claim-card">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
                 <strong>Potential match</strong>
                 <span className="badge badge-match">{best.score}% match</span>
               </div>
-              <Link to={`/items/${best._id}`} style={{ fontWeight: 700, display: "block", margin: "6px 0", color: "var(--lime)" }}>
+              <Link
+                to={`/items/${best._id}`}
+                style={{ fontWeight: 700, display: "block", margin: "6px 0", color: "var(--lime)" }}
+              >
                 {best.title}
               </Link>
               <p className="item-meta">{best.reasons?.join(" · ")}</p>
               {item.mine && (
                 <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                  <button className="btn btn-lime btn-sm" onClick={() => matchAction(best._id, "confirm")}>Confirm match</button>
-                  <button className="btn btn-secondary btn-sm" onClick={() => matchAction(best._id, "reject")}>Not mine</button>
+                  <button
+                    className="btn btn-lime btn-sm"
+                    onClick={() => matchAction(best._id, "confirm")}
+                  >
+                    Confirm match
+                  </button>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => matchAction(best._id, "reject")}
+                  >
+                    Not mine
+                  </button>
                 </div>
               )}
             </div>
@@ -254,7 +366,12 @@ export default function Details({ reload }) {
       {/* Owner claim/finder review section */}
       {item.mine && (
         <section className="claim-card" id="claim-card" style={{ marginTop: 22 }}>
-          <h3>{isLostItem ? `People who found your item (${claims.length})` : `Ownership claims (${claims.length})`}</h3>
+          <h3>
+            {isLostItem
+              ? `People who found your item (${claims.length})`
+              : `Ownership claims (${claims.length})`}
+          </h3>
+
           {!claims.length && (
             <p className="item-meta">
               {isLostItem
@@ -265,11 +382,22 @@ export default function Details({ reload }) {
 
           {claims.map((c) => (
             <div key={c._id} className="claim-item">
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  flexWrap: "wrap",
+                }}
+              >
                 <strong>{c.claimant?.name || "User"}</strong>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   {c.autoMatchTotal > 0 && (
-                    <span className={`badge ${c.autoMatchCount === c.autoMatchTotal ? "badge-returned" : "badge-lost"}`}>
+                    <span
+                      className={`badge ${
+                        c.autoMatchCount === c.autoMatchTotal ? "badge-returned" : "badge-lost"
+                      }`}
+                    >
                       {c.autoMatchCount}/{c.autoMatchTotal} security answers matched
                     </span>
                   )}
@@ -277,10 +405,19 @@ export default function Details({ reload }) {
                 </div>
               </div>
 
-              <p className="item-meta">Code: <strong>{c.claimCode}</strong> · {c.claimant?.email}</p>
-              {c.submitterContact && <p className="item-meta">Finder contact: <strong>{c.submitterContact}</strong></p>}
+              <p className="item-meta">
+                Code: <strong>{c.claimCode}</strong> · {c.claimant?.email}
+              </p>
+
+              {c.submitterContact && (
+                <p className="item-meta">
+                  Finder contact: <strong>{c.submitterContact}</strong>
+                </p>
+              )}
+
               <p style={{ margin: "6px 0" }}>
-                <strong>{isLostItem ? "Where/how found:" : "Characteristics:"}</strong> {c.characteristics}
+                <strong>{isLostItem ? "Where/how found:" : "Characteristics:"}</strong>{" "}
+                {c.characteristics}
               </p>
               {c.extraDetails && <p className="item-meta">Notes: {c.extraDetails}</p>}
 
@@ -289,7 +426,8 @@ export default function Details({ reload }) {
                   <strong>Answers to security questions:</strong>
                   {c.answers.map((a, i) => (
                     <div key={i} className="item-meta" style={{ marginTop: 4 }}>
-                      {a.question} → <strong>{a.answer || "(blank)"}</strong> {a.matched ? "✓" : "✗"}
+                      {a.question} → <strong>{a.answer || "(blank)"}</strong>{" "}
+                      {a.matched ? "✓" : "✗"}
                     </div>
                   ))}
                 </div>
@@ -299,7 +437,13 @@ export default function Details({ reload }) {
                 <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
                   {c.proofImages.map((p, i) => (
                     <a key={i} href={p.url} target="_blank" rel="noreferrer">
-                      <img src={p.url} alt="" width="64" height="64" style={{ objectFit: "cover", borderRadius: 8 }} />
+                      <img
+                        src={p.url}
+                        alt=""
+                        width="64"
+                        height="64"
+                        style={{ objectFit: "cover", borderRadius: 8 }}
+                      />
                     </a>
                   ))}
                 </div>
@@ -307,15 +451,28 @@ export default function Details({ reload }) {
 
               {c.status === "pending" && !isArchived && (
                 <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                  <button className="btn btn-lime btn-sm" onClick={() => reviewClaim(c._id, "approved")}>Approve &amp; share contact</button>
-                  <button className="btn btn-secondary btn-sm" onClick={() => reviewClaim(c._id, "rejected")}>Reject</button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => reportScam(c._id)}>Report scam</button>
+                  <button
+                    className="btn btn-lime btn-sm"
+                    onClick={() => reviewClaim(c._id, "approved")}
+                  >
+                    Approve &amp; share contact
+                  </button>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => reviewClaim(c._id, "rejected")}
+                  >
+                    Reject
+                  </button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => reportScam(c._id)}>
+                    Report scam
+                  </button>
                 </div>
               )}
 
               {c.status === "approved" && !c.handoverCompleted && (
                 <div className="notice notice-ok" style={{ marginTop: 10 }}>
-                  <strong>Contact unlocked.</strong> Handover PIN: <strong>{c.handoverPin}</strong> (share only in person)
+                  <strong>Contact unlocked.</strong> Handover PIN:{" "}
+                  <strong>{c.handoverPin}</strong> (share only in person)
                   <div className="code-row">
                     <input
                       className="input"
@@ -323,13 +480,26 @@ export default function Details({ reload }) {
                       value={claimCode}
                       onChange={(e) => setClaimCode(e.target.value)}
                     />
-                    <button className="btn btn-lime btn-sm" onClick={() => completeHandover(c._id)}>Confirm handover</button>
+                    <button
+                      className="btn btn-lime btn-sm"
+                      onClick={() => completeHandover(c._id)}
+                    >
+                      Confirm handover
+                    </button>
                   </div>
-                  <button className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => reportScam(c._id)}>Report scam</button>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    style={{ marginTop: 6 }}
+                    onClick={() => reportScam(c._id)}
+                  >
+                    Report scam
+                  </button>
                 </div>
               )}
 
-              {c.handoverCompleted && <div className="notice notice-ok">Handover completed &amp; archived.</div>}
+              {c.handoverCompleted && (
+                <div className="notice notice-ok">Handover completed &amp; archived.</div>
+              )}
             </div>
           ))}
         </section>
@@ -341,32 +511,57 @@ export default function Details({ reload }) {
           <h3>{isLostItem ? "I found this item" : "Ownership claim"}</h3>
 
           {myClaim && (
-            <div className={`notice ${myClaim.status === "approved" ? "notice-ok" : "notice-warn"}`}>
-              Your {isLostItem ? "found report" : "claim"} is <strong>{myClaim.status}</strong>. Claim Code: <strong>{myClaim.claimCode}</strong>.
+            <div
+              className={`notice ${myClaim.status === "approved" ? "notice-ok" : "notice-warn"}`}
+            >
+              Your {isLostItem ? "found report" : "claim"} is{" "}
+              <strong>{myClaim.status}</strong>. Claim Code:{" "}
+              <strong>{myClaim.claimCode}</strong>.
             </div>
           )}
 
           {myClaim?.status === "approved" && !myClaim.handoverCompleted && (
             <div className="notice notice-ok">
               <strong>Verify handover in person</strong>
-              <p className="item-meta">Show Claim Code <strong>{myClaim.claimCode}</strong>, then enter their 6-digit Handover PIN.</p>
+              <p className="item-meta">
+                Show Claim Code <strong>{myClaim.claimCode}</strong>, then enter their 6-digit
+                Handover PIN.
+              </p>
               <div className="code-row">
                 <input
                   className="input"
                   placeholder="6-digit Handover PIN"
                   value={handoverPin}
-                  onChange={(e) => setHandoverPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  onChange={(e) =>
+                    setHandoverPin(e.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
                 />
-                <button className="btn btn-lime btn-sm" onClick={() => completeHandover(myClaim._id)}>Confirm received</button>
+                <button
+                  className="btn btn-lime btn-sm"
+                  onClick={() => completeHandover(myClaim._id)}
+                >
+                  Confirm received
+                </button>
               </div>
-              <button className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => reportScam(myClaim._id)}>Report scam</button>
+              <button
+                className="btn btn-ghost btn-sm"
+                style={{ marginTop: 6 }}
+                onClick={() => reportScam(myClaim._id)}
+              >
+                Report scam
+              </button>
             </div>
           )}
 
-          {myClaim?.handoverCompleted && <div className="notice notice-ok">Handover completed. Item delivered &amp; archived.</div>}
+          {myClaim?.handoverCompleted && (
+            <div className="notice notice-ok">
+              Handover completed. Item delivered &amp; archived.
+            </div>
+          )}
 
-          {(!myClaim || myClaim.status === "rejected") && item.status === "open" && (
-            showClaim ? (
+          {(!myClaim || myClaim.status === "rejected") &&
+            item.status === "open" &&
+            (showClaim ? (
               <form className="form-grid" onSubmit={submitClaim} style={{ marginTop: 10 }}>
                 <div className="notice notice-info">
                   <strong>
@@ -381,28 +576,40 @@ export default function Details({ reload }) {
                         <input
                           className="input"
                           value={secretInputs[idx] || ""}
-                          onChange={(e) => setSecretInputs((p) => ({ ...p, [idx]: e.target.value }))}
+                          onChange={(e) =>
+                            setSecretInputs((p) => ({ ...p, [idx]: e.target.value }))
+                          }
                           placeholder="Your answer"
                           required
                         />
                       </div>
                     ))
                   ) : (
-                    <p className="item-meta" style={{ marginTop: 6 }}>No security questions set. Describe details below.</p>
+                    <p className="item-meta" style={{ marginTop: 6 }}>
+                      No security questions set. Describe details below.
+                    </p>
                   )}
                 </div>
 
                 <div className="field">
-                  <label>{isLostItem ? "Where and how did you find it?" : "Identifying characteristics"}</label>
+                  <label>
+                    {isLostItem
+                      ? "Where and how did you find it?"
+                      : "Identifying characteristics"}
+                  </label>
                   <textarea className="textarea" name="characteristics" required />
                 </div>
 
                 <div className="field">
-                  <label>{isLostItem ? "Share your contact (optional)" : "Extra details (optional)"}</label>
+                  <label>
+                    {isLostItem ? "Share your contact (optional)" : "Extra details (optional)"}
+                  </label>
                   <input
                     className="input"
                     name={isLostItem ? "submitterContact" : "extraDetails"}
-                    placeholder={isLostItem ? "Phone or email" : "Where and when did you lose it?"}
+                    placeholder={
+                      isLostItem ? "Phone or email" : "Where and when did you lose it?"
+                    }
                   />
                 </div>
 
@@ -426,12 +633,11 @@ export default function Details({ reload }) {
               <button className="btn btn-secondary" onClick={() => setShowClaim(true)}>
                 {isLostItem ? "I found this item" : "Submit ownership claim"}
               </button>
-            )
-          )}
+            ))}
         </section>
       )}
 
-      {message && <div className="notice notice-info">{message}</div>}
+      {message && <div className="notice notice-warn">{message}</div>}
     </div>
   );
 }

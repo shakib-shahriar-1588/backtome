@@ -261,6 +261,8 @@ export default function Messages({ user, onRead }) {
     return blocks;
   }, [messages]);
 
+  const otherUserId = active?.otherUser?._id;
+
   return (
     <div className={`wa-shell ${id ? "has-chat" : ""}`}>
       {/* LEFT SIDEBAR */}
@@ -407,6 +409,13 @@ export default function Messages({ user, onRead }) {
                 const m = block.msg;
                 const mine = String(m.sender?._id || m.sender) === String(user?.id);
 
+                // Blue ticks ONLY when the other participant has read this message
+                const readByOther =
+                  mine &&
+                  otherUserId &&
+                  Array.isArray(m.readBy) &&
+                  m.readBy.some((uid) => String(uid) === String(otherUserId));
+
                 return (
                   <div key={block.key} className={`wa-bubble-row ${mine ? "mine" : "theirs"}`}>
                     <div className={`wa-bubble ${mine ? "mine" : "theirs"}`}>
@@ -424,7 +433,11 @@ export default function Messages({ user, onRead }) {
 
                       <div className="wa-bubble-meta">
                         <span>{formatTime(m.createdAt)}</span>
-                        {mine && <span className="wa-ticks">✓✓</span>}
+                        {mine && (
+                          <span className={`wa-ticks ${readByOther ? "read" : ""}`}>
+                            {readByOther ? "✓✓" : "✓"}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
