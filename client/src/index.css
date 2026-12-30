@@ -1581,22 +1581,22 @@ th {
     color: var(--muted);
     padding: 6px 0;
   }
-  .mobile-tabbar a.active { color: var(--lime); }
-  [data-theme="light"] .mobile-tabbar a.active { color: var(--brand); }
-
-  .stepper { flex-direction: column; }
-  .wizard-actions { flex-direction: column-reverse; }
   /* ================= Custom BackToMe Logo ================= */
 .backtome-logo .logo-text-back {
-  fill: #161b40;
+  fill: #ffffff; /* dark theme default */
 }
-[data-theme="dark"] .backtome-logo .logo-text-back {
-  fill: #ffffff;
+
+[data-theme="light"] .backtome-logo .logo-text-back {
+  fill: #181c47; /* deep navy for light theme */
 }
+
 .brand {
   padding: 2px 0;
   line-height: 0;
+  display: inline-flex;
+  align-items: center;
 }
+
 .brand:hover .backtome-logo {
   filter: brightness(1.06);
 }

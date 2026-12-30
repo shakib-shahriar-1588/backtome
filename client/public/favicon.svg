@@ -1,12 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="pin" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#6a4cff"/>
-      <stop offset="55%" stop-color="#b33dc9"/>
-      <stop offset="100%" stop-color="#f43f8e"/>
+    <linearGradient id="p" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6d4aff"/>
+      <stop offset="55%" stop-color="#b23cc9"/>
+      <stop offset="100%" stop-color="#f43f87"/>
+    </linearGradient>
+    <linearGradient id="a" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7b42f6"/>
+      <stop offset="100%" stop-color="#f83f86"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="15" fill="#14163b"/>
-  <path d="M32 10 C22 10 15 17 15 27 C15 38 32 50 32 50 C32 50 49 38 49 27 C49 17 42 10 32 10 Z M32 22 A7 7 0 1 1 32 36 A7 7 0 1 1 32 22 Z" fill="url(#pin)" fill-rule="evenodd"/>
-  <path d="M50 52 C40 58 24 58 14 52" fill="none" stroke="#cbf729" stroke-width="3.6" stroke-linecap="round"/>
+  <rect width="64" height="64" rx="15" fill="#14173f"/>
+  <path d="M32 11 C22.5 11 15 18.5 15 28 C15 38.5 30.5 49.5 32 50.5 C33.5 49.5 49 38.5 49 28 C49 18.5 41.5 11 32 11 Z M32 20 A8 8 0 1 1 32 36 A8 8 0 1 1 32 20 Z" fill="url(#p)" fill-rule="evenodd"/>
+  <path d="M50 51 C40 57 25 57 14 52" fill="none" stroke="url(#a)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M9 49.5 L16 51.5 L13 57.5 Z" fill="#7b42f6"/>
 </svg>
