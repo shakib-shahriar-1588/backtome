@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route, Link, NavLink, Navigate, useLocation } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+  NavLink,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
 import { api } from "./api.js";
 import Logo from "./components/Logo.jsx";
+
 import Home from "./pages/Home.jsx";
 import Browse from "./pages/Browse.jsx";
 import Details from "./pages/Details.jsx";
@@ -26,28 +35,60 @@ function ScrollToTop() {
 }
 
 const MailIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+  >
     <rect x="3" y="5" width="18" height="14" rx="2" />
     <path d="m3 7 9 6 9-6" />
   </svg>
 );
 
 const BellIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+  >
     <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
   </svg>
 );
 
 const SunIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+  >
     <circle cx="12" cy="12" r="4" />
     <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
   </svg>
 );
 
 const MoonIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+  <svg
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+  >
     <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
   </svg>
 );
@@ -78,7 +119,7 @@ export default function App() {
       .then((list) =>
         setBadges((b) => ({
           ...b,
-          messages: list.reduce((s, c) => s + (c.unreadCount || 0), 0),
+          messages: (list || []).reduce((s, c) => s + (c.unreadCount || 0), 0),
         }))
       )
       .catch(() => {});
@@ -96,14 +137,23 @@ export default function App() {
     if (!user) return;
     reload();
     loadBadges();
-    const t = setInterval(loadBadges, 25000);
+    const t = setInterval(loadBadges, 20000);
     return () => clearInterval(t);
   }, [user?.id, user?.name]);
 
   if (!ready) return <div className="page">Loading BackToMe...</div>;
+
   const list = items || [];
-  const guard = (page) => (!user ? <Navigate to="/login" /> : items ? page : <div className="page">Loading...</div>);
-  const adminGuard = (page) => (!user ? <Navigate to="/login" /> : user.role !== "admin" ? <Navigate to="/dashboard" /> : page);
+  const guard = (page) => {
+    if (!user) return <Navigate to="/login" />;
+    return items ? page : <div className="page">Loading...</div>;
+  };
+  const adminGuard = (page) => {
+    if (!user) return <Navigate to="/login" />;
+    if (user.role !== "admin") return <Navigate to="/dashboard" />;
+    return page;
+  };
+
   const logout = () => {
     localStorage.removeItem("token");
     setUser(null);
@@ -112,8 +162,13 @@ export default function App() {
     setUserMenu(false);
     setBadges({ notifications: 0, messages: 0 });
   };
+
   const auth = (isRegister) =>
-    user ? <Navigate to="/dashboard" /> : <Auth key={String(isRegister)} isRegister={isRegister} onLogin={setUser} />;
+    user ? (
+      <Navigate to="/dashboard" />
+    ) : (
+      <Auth key={String(isRegister)} isRegister={isRegister} onLogin={setUser} />
+    );
 
   return (
     <BrowserRouter>
@@ -121,11 +176,19 @@ export default function App() {
       <div className="app-shell">
         <header className="site-header">
           <div className="nav-wrap">
-            <Link to="/" className="brand" onClick={() => setMenuOpen(false)} aria-label="BackToMe home">
+            <Link
+              to="/"
+              className="brand"
+              onClick={() => setMenuOpen(false)}
+              aria-label="BackToMe home"
+            >
               <Logo height={38} />
             </Link>
 
-            <nav className={`nav-links ${menuOpen ? "open" : ""}`} onClick={() => setMenuOpen(false)}>
+            <nav
+              className={`nav-links ${menuOpen ? "open" : ""}`}
+              onClick={() => setMenuOpen(false)}
+            >
               <NavLink to="/browse">Browse items</NavLink>
               <a href="/#how-it-works">How it works</a>
               <a href="/#privacy">Privacy</a>
@@ -133,7 +196,12 @@ export default function App() {
             </nav>
 
             <div className="nav-right">
-              <button type="button" className="theme-btn" onClick={toggleTheme} title="Switch theme">
+              <button
+                type="button"
+                className="theme-btn"
+                onClick={toggleTheme}
+                title="Switch theme"
+              >
                 {theme === "dark" ? <SunIcon /> : <MoonIcon />}
                 <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
               </button>
@@ -142,22 +210,38 @@ export default function App() {
                 <>
                   <NavLink to="/messages" className="icon-btn" title="Messages">
                     <MailIcon />
-                    {badges.messages > 0 && <span className="count">{badges.messages}</span>}
+                    {badges.messages > 0 && (
+                      <span className="count">{badges.messages}</span>
+                    )}
                   </NavLink>
+
                   <NavLink to="/notifications" className="icon-btn" title="Alerts">
                     <BellIcon />
-                    {badges.notifications > 0 && <span className="count">{badges.notifications}</span>}
+                    {badges.notifications > 0 && (
+                      <span className="count">{badges.notifications}</span>
+                    )}
                   </NavLink>
-                  <Link className="btn btn-lime top-cta" to="/post">Report an item</Link>
+
+                  <Link className="btn btn-lime top-cta" to="/post">
+                    Report an item
+                  </Link>
 
                   <div className="dropdown-wrap">
-                    <button className="avatar-btn" onClick={() => setUserMenu((v) => !v)}>
+                    <button
+                      type="button"
+                      className="avatar-btn"
+                      onClick={() => setUserMenu((v) => !v)}
+                      aria-label="Account menu"
+                    >
                       {user.avatar ? (
                         <img src={user.avatar} alt="" className="avatar" />
                       ) : (
-                        <span className="avatar">{user.name?.[0]?.toUpperCase() || "U"}</span>
+                        <span className="avatar">
+                          {user.name?.[0]?.toUpperCase() || "U"}
+                        </span>
                       )}
                     </button>
+
                     {userMenu && (
                       <div className="dropdown" onClick={() => setUserMenu(false)}>
                         <div className="dropdown-head">
@@ -168,19 +252,32 @@ export default function App() {
                         <Link to="/profile">Profile</Link>
                         <Link to="/settings">Settings</Link>
                         {user.role === "admin" && <Link to="/admin">Admin panel</Link>}
-                        <button className="danger-text" onClick={logout}>Log out</button>
+                        <button className="danger-text" onClick={logout}>
+                          Log out
+                        </button>
                       </div>
                     )}
                   </div>
                 </>
               ) : (
                 <>
-                  <Link to="/login" className="btn btn-ghost">Log in</Link>
-                  <Link to="/register" className="btn btn-lime top-cta">Report an item</Link>
+                  <Link to="/login" className="btn btn-ghost">
+                    Log in
+                  </Link>
+                  <Link to="/register" className="btn btn-lime top-cta">
+                    Report an item
+                  </Link>
                 </>
               )}
 
-              <button className="hamburger" onClick={() => setMenuOpen((v) => !v)}>☰</button>
+              <button
+                type="button"
+                className="hamburger"
+                onClick={() => setMenuOpen((v) => !v)}
+                aria-label="Menu"
+              >
+                ☰
+              </button>
             </div>
           </div>
         </header>
@@ -190,13 +287,33 @@ export default function App() {
             <Route path="/" element={<Home user={user} items={list} />} />
             <Route path="/browse" element={guard(<Browse items={list} />)} />
             <Route path="/items/:id" element={guard(<Details reload={reload} />)} />
-            <Route path="/items/:id/edit" element={guard(<ItemForm items={list} reload={reload} />)} />
+            <Route
+              path="/items/:id/edit"
+              element={guard(<ItemForm items={list} reload={reload} />)}
+            />
             <Route path="/post" element={guard(<ItemForm items={list} reload={reload} />)} />
-            <Route path="/dashboard" element={guard(<Dashboard user={user} items={list} />)} />
-            <Route path="/profile" element={guard(<Profile user={user} setUser={setUser} />)} />
-            <Route path="/settings" element={guard(<Settings user={user} setUser={setUser} logout={logout} />)} />
-            <Route path="/messages" element={guard(<Messages user={user} />)} />
-            <Route path="/messages/:id" element={guard(<Messages user={user} />)} />
+            <Route
+              path="/dashboard"
+              element={guard(<Dashboard user={user} items={list} />)}
+            />
+            <Route
+              path="/profile"
+              element={guard(<Profile user={user} setUser={setUser} />)}
+            />
+            <Route
+              path="/settings"
+              element={guard(
+                <Settings user={user} setUser={setUser} logout={logout} />
+              )}
+            />
+            <Route
+              path="/messages"
+              element={guard(<Messages user={user} onRead={loadBadges} />)}
+            />
+            <Route
+              path="/messages/:id"
+              element={guard(<Messages user={user} onRead={loadBadges} />)}
+            />
             <Route path="/notifications" element={guard(<Notifications />)} />
             <Route path="/admin" element={adminGuard(<Admin user={user} />)} />
             <Route path="/login" element={auth(false)} />
@@ -204,16 +321,32 @@ export default function App() {
             <Route path="/forgot" element={<Forgot />} />
             <Route path="/reset/:token" element={<Reset />} />
             <Route path="/verify/:token" element={<Verify />} />
-            <Route path="*" element={<div className="page"><div className="card card-pad">Page not found. <Link to="/" className="text-ok">Go home</Link></div></div>} />
+            <Route
+              path="*"
+              element={
+                <div className="page">
+                  <div className="card card-pad">
+                    Page not found.{" "}
+                    <Link to="/" className="text-ok">
+                      Go home
+                    </Link>
+                  </div>
+                </div>
+              }
+            />
           </Routes>
         </main>
 
         <nav className="mobile-tabbar">
-          <NavLink to="/" end>Home</NavLink>
+          <NavLink to="/" end>
+            Home
+          </NavLink>
           <NavLink to="/browse">Browse</NavLink>
           <NavLink to="/post">Report</NavLink>
           <NavLink to="/messages">Chat</NavLink>
-          <NavLink to={user ? "/dashboard" : "/login"}>{user ? "Me" : "Log in"}</NavLink>
+          <NavLink to={user ? "/dashboard" : "/login"}>
+            {user ? "Me" : "Log in"}
+          </NavLink>
         </nav>
       </div>
     </BrowserRouter>
