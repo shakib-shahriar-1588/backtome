@@ -14,8 +14,7 @@ function formatListTime(dateStr) {
   if (!dateStr) return "";
   const d = new Date(dateStr);
   const now = new Date();
-  const sameDay = d.toDateString() === now.toDateString();
-  if (sameDay) return formatTime(dateStr);
+  if (d.toDateString() === now.toDateString()) return formatTime(dateStr);
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" });
 }
 
@@ -28,38 +27,40 @@ function formatDayLabel(dateStr) {
 
   if (d.toDateString() === now.toDateString()) return "TODAY";
   if (d.toDateString() === yesterday.toDateString()) return "YESTERDAY";
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).toUpperCase();
+  return d
+    .toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+    .toUpperCase();
 }
 
 function Avatar({ name = "U", url = "", size = 38 }) {
+  const [broken, setBroken] = useState(false);
   const initial = (name || "U").trim()[0]?.toUpperCase() || "U";
-  if (url) {
+
+  if (url && !broken) {
     return (
       <img
         src={url}
-        alt=""
+        alt={name}
+        onError={() => setBroken(true)}
         style={{
           width: size,
           height: size,
           borderRadius: "50%",
           objectFit: "cover",
           flexShrink: 0,
+          display: "block",
         }}
       />
     );
   }
+
   return (
     <span
+      className="wa-avatar-fallback"
       style={{
         width: size,
         height: size,
-        borderRadius: "50%",
-        background: "var(--brand)",
-        color: "#fff",
-        display: "grid",
-        placeItems: "center",
-        fontWeight: 800,
-        fontSize: size * 0.4,
+        fontSize: Math.max(12, size * 0.4),
         flexShrink: 0,
       }}
     >
@@ -68,7 +69,7 @@ function Avatar({ name = "U", url = "", size = 38 }) {
   );
 }
 
-export default function Messages({ user }) {
+export default function Messages({ user, onRead }) {
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -81,6 +82,10 @@ export default function Messages({ user }) {
   const [filePreviews, setFilePreviews] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const [showNewModal, setShowNewModal] = useState(false);
+  const [allUsers, setAllUsers] = useState([]);
+  const [userSearch, setUserSearch] = useState("");
 
   const bottomRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -102,9 +107,10 @@ export default function Messages({ user }) {
         setActive(data);
         setMessages(data.messages || []);
         loadList();
+        onRead?.();
       })
       .catch((err) => setError(err.message));
-  }, [id, loadList]);
+  }, [id, loadList, onRead]);
 
   useEffect(() => {
     loadList();
@@ -120,7 +126,7 @@ export default function Messages({ user }) {
       return;
     }
     loadChat();
-    const t = setInterval(loadChat, 7000);
+    const t = setInterval(loadChat, 6000);
     return () => clearInterval(t);
   }, [id, loadChat]);
 
@@ -133,6 +139,27 @@ export default function Messages({ user }) {
       filePreviews.forEach((p) => URL.revokeObjectURL(p.url));
     };
   }, [filePreviews]);
+
+  async function openNewChatModal() {
+    setShowNewModal(true);
+    setUserSearch("");
+    try {
+      const list = await api("/messages/users");
+      setAllUsers(list || []);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function startChatWithUser(targetId) {
+    setShowNewModal(false);
+    try {
+      const c = await api("/messages/conversations", "POST", { userId: targetId });
+      navigate(`/messages/${c._id}`);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
   function handleFileSelect(e) {
     const picked = Array.from(e.target.files || []).slice(0, 3);
@@ -177,7 +204,7 @@ export default function Messages({ user }) {
       if (active.blocked) {
         await api(`/safety/block/${active.otherUser._id}`, "DELETE");
       } else {
-        if (!confirm(`Block ${active.otherUser.name}? They will not be able to message you.`)) return;
+        if (!confirm(`Block ${active.otherUser.name}?`)) return;
         await api(`/safety/block/${active.otherUser._id}`, "POST");
       }
       await loadChat();
@@ -196,7 +223,6 @@ export default function Messages({ user }) {
         item: active.item?._id,
         reason,
       });
-      setError("");
       alert("Report submitted. Thank you.");
     } catch (err) {
       setError(err.message);
@@ -213,7 +239,14 @@ export default function Messages({ user }) {
     );
   }, [conversations, search]);
 
-  // Group messages with day dividers
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return allUsers;
+    return allUsers.filter((u) =>
+      `${u.name || ""} ${u.email || ""}`.toLowerCase().includes(q)
+    );
+  }, [allUsers, userSearch]);
+
   const messageBlocks = useMemo(() => {
     const blocks = [];
     let lastDay = "";
@@ -237,12 +270,7 @@ export default function Messages({ user }) {
             <Avatar name={user?.name} url={user?.avatar} size={34} />
             <span>Chats</span>
           </div>
-          <button
-            type="button"
-            className="wa-top-action"
-            onClick={() => navigate("/browse")}
-            title="Find an item to message about"
-          >
+          <button type="button" className="wa-top-action" onClick={openNewChatModal}>
             + New chat
           </button>
         </div>
@@ -268,7 +296,7 @@ export default function Messages({ user }) {
             <div className="wa-empty-side">
               <strong>No conversations yet</strong>
               <p className="item-meta">
-                Open any item and click “Message owner” or “Message finder” to start a private chat.
+                Click “+ New chat” or open an item and click “Message owner / finder”.
               </p>
             </div>
           ) : (
@@ -282,7 +310,7 @@ export default function Messages({ user }) {
                   onClick={() => navigate(`/messages/${c._id}`)}
                   className={`wa-conv-row ${isSelected ? "active" : ""}`}
                 >
-                  <Avatar name={c.other?.name} size={42} />
+                  <Avatar name={c.other?.name} url={c.other?.avatar} size={42} />
                   <div className="wa-conv-main">
                     <div className="wa-conv-top">
                       <strong>{c.other?.name || "User"}</strong>
@@ -290,7 +318,6 @@ export default function Messages({ user }) {
                     </div>
                     <div className="wa-conv-bottom">
                       <span className="wa-conv-preview">
-                        {c.item?.title ? `Re: ${c.item.title} · ` : ""}
                         {c.lastMessage || "Start chatting"}
                       </span>
                       {unread > 0 && <span className="wa-unread-dot">{unread}</span>}
@@ -311,24 +338,31 @@ export default function Messages({ user }) {
               <div className="wa-no-chat-icon">💬</div>
               <h3>BackToMe Private Messages</h3>
               <p className="item-meta">
-                Select a conversation on the left, or open a lost/found item and click “Message owner / finder”.
+                Select a conversation on the left, or click “+ New chat” to message another user.
               </p>
+              <button
+                type="button"
+                className="btn btn-lime btn-sm"
+                style={{ marginTop: 12 }}
+                onClick={openNewChatModal}
+              >
+                + Start a new chat
+              </button>
             </div>
           </div>
         ) : (
           <>
-            {/* Chat top bar */}
             <header className="wa-chat-head">
               <div className="wa-chat-head-left">
                 <button
                   type="button"
                   className="wa-back-btn"
                   onClick={() => navigate("/messages")}
-                  title="Back to conversations"
+                  title="Back"
                 >
                   ←
                 </button>
-                <Avatar name={active?.otherUser?.name} size={38} />
+                <Avatar name={active?.otherUser?.name} url={active?.otherUser?.avatar} size={38} />
                 <div>
                   <strong className="wa-chat-name">{active?.otherUser?.name || "Chat"}</strong>
                   {active?.item && (
@@ -351,18 +385,14 @@ export default function Messages({ user }) {
               </div>
             </header>
 
-            {/* Safety / private banner (like WhatsApp encryption bar) */}
             <div className="wa-notice-bar">
               🔒 Messages are private between you and the other person. Never send money, OTP, or
               advance payment before verifying the item in person.
             </div>
 
-            {/* Message bubbles */}
             <div className="wa-messages">
               {messageBlocks.length === 0 && (
-                <div className="wa-no-msgs">
-                  No messages yet. Say hello and share details about the item.
-                </div>
+                <div className="wa-no-msgs">No messages yet. Say hello 👋</div>
               )}
 
               {messageBlocks.map((block) => {
@@ -403,11 +433,9 @@ export default function Messages({ user }) {
               <div ref={bottomRef} />
             </div>
 
-            {/* Composer */}
             {active?.blocked ? (
               <div className="wa-blocked-bar">
-                Messaging is blocked between you and {active?.otherUser?.name || "this user"}. Unblock
-                above to send messages.
+                Messaging is blocked between you and {active?.otherUser?.name || "this user"}.
               </div>
             ) : (
               <form className="wa-composer" onSubmit={send}>
@@ -416,7 +444,7 @@ export default function Messages({ user }) {
                     {filePreviews.map((p, i) => (
                       <div key={i} className="wa-attach-thumb">
                         <img src={p.url} alt="" />
-                        <button type="button" onClick={clearFiles} title="Remove">
+                        <button type="button" onClick={clearFiles}>
                           ×
                         </button>
                       </div>
@@ -434,7 +462,7 @@ export default function Messages({ user }) {
                     id="wa-file-input"
                     onChange={handleFileSelect}
                   />
-                  <label htmlFor="wa-file-input" className="wa-clip-btn" title="Attach photos">
+                  <label htmlFor="wa-file-input" className="wa-clip-btn" title="Attach photo">
                     📎
                   </label>
 
@@ -452,7 +480,7 @@ export default function Messages({ user }) {
                     disabled={busy || (!text.trim() && !files.length)}
                     title="Send"
                   >
-                    {busy ? "..." : "➤"}
+                    {busy ? "…" : "➤"}
                   </button>
                 </div>
               </form>
@@ -466,6 +494,50 @@ export default function Messages({ user }) {
           </>
         )}
       </section>
+
+      {/* NEW CHAT MODAL */}
+      {showNewModal && (
+        <div className="wa-modal-backdrop" onClick={() => setShowNewModal(false)}>
+          <div className="wa-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="wa-modal-head">
+              <strong>Start a new chat</strong>
+              <button type="button" className="wa-modal-close" onClick={() => setShowNewModal(false)}>
+                ×
+              </button>
+            </div>
+            <div className="wa-modal-search">
+              <input
+                autoFocus
+                placeholder="Search user by name or email..."
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+              />
+            </div>
+            <div className="wa-modal-list">
+              {filteredUsers.length === 0 ? (
+                <p className="item-meta" style={{ padding: 14 }}>
+                  No users found.
+                </p>
+              ) : (
+                filteredUsers.map((u) => (
+                  <button
+                    key={u._id}
+                    type="button"
+                    className="wa-user-pick"
+                    onClick={() => startChatWithUser(u._id)}
+                  >
+                    <Avatar name={u.name} url={u.avatar} size={38} />
+                    <div>
+                      <strong>{u.name}</strong>
+                      <small>{u.email}</small>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
