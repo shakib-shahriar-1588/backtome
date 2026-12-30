@@ -1582,12 +1582,14 @@ th {
     padding: 6px 0;
   }
   /* ================= Custom BackToMe Logo ================= */
-.backtome-logo .logo-text-back {
-  fill: #ffffff; /* dark theme default */
+/* ================= Custom BackToMe Logo ================= */
+:root,
+[data-theme="dark"] {
+  --logo-back: #ffffff;
 }
 
-[data-theme="light"] .backtome-logo .logo-text-back {
-  fill: #181c47; /* deep navy for light theme */
+[data-theme="light"] {
+  --logo-back: #181c47;
 }
 
 .brand {
@@ -1599,5 +1601,9 @@ th {
 
 .brand:hover .backtome-logo {
   filter: brightness(1.06);
+}
+
+.backtome-logo text:first-of-type {
+  fill: var(--logo-back, #ffffff) !important;
 }
 }

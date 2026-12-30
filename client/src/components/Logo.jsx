@@ -16,21 +16,18 @@ export default function Logo({ height = 40, className = "" }) {
       style={{ display: "block", width: "auto", overflow: "visible" }}
     >
       <defs>
-        {/* Pin gradient: violet -> magenta -> pink */}
         <linearGradient id={pinId} x1="152" y1="14" x2="190" y2="65" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#6d4aff" />
           <stop offset="50%" stopColor="#b23cc9" />
           <stop offset="100%" stopColor="#f43f87" />
         </linearGradient>
 
-        {/* "Me" gradient */}
         <linearGradient id={meId} x1="196" y1="30" x2="264" y2="64" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#b13ccb" />
           <stop offset="55%" stopColor="#e83e8f" />
           <stop offset="100%" stopColor="#f83f86" />
         </linearGradient>
 
-        {/* Bottom curved arrow gradient */}
         <linearGradient id={arrowId} x1="44" y1="80" x2="272" y2="80" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#7b42f6" />
           <stop offset="48%" stopColor="#ba3bc6" />
@@ -38,7 +35,7 @@ export default function Logo({ height = 40, className = "" }) {
         </linearGradient>
       </defs>
 
-      {/* "BackT" — constrained width so it never overlaps the pin */}
+      {/* "BackT" — uses CSS variable so it is white in dark mode and navy in light mode */}
       <text
         x="4"
         y="64"
@@ -47,7 +44,8 @@ export default function Logo({ height = 40, className = "" }) {
         fontFamily="'Plus Jakarta Sans', 'Poppins', system-ui, sans-serif"
         textLength="140"
         lengthAdjust="spacingAndGlyphs"
-        className="logo-text-back"
+        fill="var(--logo-back, #ffffff)"
+        style={{ fill: "var(--logo-back, #ffffff)" }}
       >
         BackT
       </text>
@@ -67,7 +65,7 @@ export default function Logo({ height = 40, className = "" }) {
         fillRule="evenodd"
       />
 
-      {/* "Me" — constrained width */}
+      {/* "Me" gradient */}
       <text
         x="196"
         y="64"
@@ -81,7 +79,7 @@ export default function Logo({ height = 40, className = "" }) {
         Me
       </text>
 
-      {/* Curved return arrow underneath */}
+      {/* Curved return arrow */}
       <path
         d="M 270 80 C 224 94 130 95 66 83"
         fill="none"
@@ -89,7 +87,6 @@ export default function Logo({ height = 40, className = "" }) {
         strokeWidth="7.5"
         strokeLinecap="round"
       />
-      {/* Arrowhead pointing up-left */}
       <path
         d="M 42 75 L 69 70 L 65 89 Z"
         fill="#7b42f6"
