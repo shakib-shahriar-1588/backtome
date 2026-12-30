@@ -1,0 +1,12 @@
+.map {
+  position: relative;
+  z-index: 0;
+  height: 320px;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.gallery {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
