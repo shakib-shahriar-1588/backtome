@@ -63,8 +63,43 @@ function DonutChart({ segments, total }) {
       </svg>
       <div className="donut-center">
         <strong>{total}</strong>
-        <span>Total active</span>
+        <span>Total</span>
       </div>
+    </div>
+  );
+}
+
+function EmptyState({ title, subtitle }) {
+  return (
+    <div
+      className="card card-pad"
+      style={{
+        textAlign: "center",
+        padding: "48px 24px",
+        display: "grid",
+        gap: 8,
+        placeItems: "center",
+      }}
+    >
+      <div
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 14,
+          background: "var(--surface-2)",
+          border: "1px solid var(--border)",
+          display: "grid",
+          placeItems: "center",
+          fontSize: "1.3rem",
+          marginBottom: 4,
+        }}
+      >
+        ∅
+      </div>
+      <h3 style={{ margin: 0, fontSize: "1.1rem" }}>{title}</h3>
+      <p className="item-meta" style={{ margin: 0, maxWidth: 420 }}>
+        {subtitle}
+      </p>
     </div>
   );
 }
@@ -99,27 +134,27 @@ export default function Admin({ user }) {
       .finally(() => setLoading(false));
   const loadUsers = () =>
     api("/admin/users")
-      .then(setUsers)
+      .then((res) => setUsers(res || []))
       .catch(fail)
       .finally(() => setLoading(false));
   const loadItems = () =>
     api("/admin/items")
-      .then(setItems)
+      .then((res) => setItems(res || []))
       .catch(fail)
       .finally(() => setLoading(false));
   const loadReports = () =>
     api("/admin/reports")
-      .then(setReports)
+      .then((res) => setReports(res || []))
       .catch(fail)
       .finally(() => setLoading(false));
   const loadClaims = () =>
     api("/admin/claims")
-      .then(setClaims)
+      .then((res) => setClaims(res || []))
       .catch(fail)
       .finally(() => setLoading(false));
   const loadAnnouncements = () =>
     api("/admin/announcements")
-      .then(setAnnouncements)
+      .then((res) => setAnnouncements(res || []))
       .catch(fail)
       .finally(() => setLoading(false));
   const loadArchive = (r = archiveRange) =>
@@ -276,8 +311,6 @@ export default function Admin({ user }) {
       ? Math.round((1 - archiveStats.totalCompressed / archiveStats.totalOriginal) * 100)
       : 0;
 
-  // Donut chart segments
-  const activeTotal = stats ? (stats.lost || 0) + (stats.found || 0) : 0;
   const donutSegments = stats
     ? [
         { label: "Lost (active)", value: stats.lost || 0, color: "#f45d9d" },
@@ -318,7 +351,6 @@ export default function Admin({ user }) {
         </div>
       </div>
 
-      {/* Modern Pill Tabs */}
       <div className="admin-tabs-scroll">
         <div className="segmented-pills" style={{ flexWrap: "nowrap" }}>
           {tabs.map((t) => (
@@ -343,7 +375,6 @@ export default function Admin({ user }) {
           <div className="card card-pad">Loading dashboard...</div>
         ) : (
           <>
-            {/* Primary KPI cards */}
             <div className="admin-kpi-grid">
               <div className="kpi kpi-brand">
                 <span className="kpi-label">Registered users</span>
@@ -367,7 +398,6 @@ export default function Admin({ user }) {
               </div>
             </div>
 
-            {/* Secondary KPI strip */}
             <div className="admin-mini-grid">
               <div className="card card-pad admin-mini">
                 <strong>{stats.items}</strong>
@@ -387,9 +417,7 @@ export default function Admin({ user }) {
               </div>
             </div>
 
-            {/* Charts Grid */}
             <div className="charts-grid">
-              {/* Donut chart */}
               <div className="card card-pad chart-card">
                 <div className="chart-head">
                   <h3>Item status distribution</h3>
@@ -409,7 +437,6 @@ export default function Admin({ user }) {
                 </div>
               </div>
 
-              {/* Last 7 days bar chart */}
               <div className="card card-pad chart-card">
                 <div className="chart-head">
                   <h3>Reports · Last 7 days</h3>
@@ -434,7 +461,6 @@ export default function Admin({ user }) {
                 </div>
               </div>
 
-              {/* Category breakdown */}
               <div className="card card-pad chart-card" style={{ gridColumn: "1 / -1" }}>
                 <div className="chart-head">
                   <h3>Reports by category</h3>
@@ -467,7 +493,6 @@ export default function Admin({ user }) {
               </div>
             </div>
 
-            {/* Export card */}
             <div className="card card-pad" style={{ marginTop: 18 }}>
               <h3 style={{ marginBottom: 8 }}>Downloadable recovery reports</h3>
               <p className="item-meta" style={{ marginTop: 0, marginBottom: 14 }}>
@@ -498,292 +523,328 @@ export default function Admin({ user }) {
 
       {/* ================= USERS ================= */}
       {tab === "users" && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Joined</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u._id}>
-                  <td>
-                    <strong>{u.name}</strong>
-                    {u.phone ? <div className="item-meta">{u.phone}</div> : null}
-                  </td>
-                  <td>{u.email}</td>
-                  <td>
-                    <span className={`badge ${u.role === "admin" ? "badge-brand" : ""}`}>
-                      {u.role}
-                    </span>
-                  </td>
-                  <td>
-                    <span
-                      className={`badge ${
-                        u.active === false ? "badge-lost" : "badge-returned"
-                      }`}
-                    >
-                      {u.active === false ? "Deactivated" : "Active"}
-                    </span>
-                  </td>
-                  <td>{new Date(u.createdAt).toLocaleDateString()}</td>
-                  <td>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => patchUser(u._id, { active: u.active === false })}
-                      >
-                        {u.active === false ? "Activate" : "Deactivate"}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() =>
-                          patchUser(u._id, {
-                            role: u.role === "admin" ? "user" : "admin",
-                          })
-                        }
-                      >
-                        {u.role === "admin" ? "Make user" : "Make admin"}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={() => deleteUser(u._id)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
+        loading ? (
+          <div className="card card-pad">Loading users...</div>
+        ) : users.length === 0 ? (
+          <EmptyState
+            title="No users found"
+            subtitle="Registered users will appear here so you can manage roles, deactivate accounts, or remove spam accounts."
+          />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Joined</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {users.map((u) => (
+                  <tr key={u._id}>
+                    <td>
+                      <strong>{u.name}</strong>
+                      {u.phone ? <div className="item-meta">{u.phone}</div> : null}
+                    </td>
+                    <td>{u.email}</td>
+                    <td>
+                      <span className={`badge ${u.role === "admin" ? "badge-brand" : ""}`}>
+                        {u.role}
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        className={`badge ${
+                          u.active === false ? "badge-lost" : "badge-returned"
+                        }`}
+                      >
+                        {u.active === false ? "Deactivated" : "Active"}
+                      </span>
+                    </td>
+                    <td>{new Date(u.createdAt).toLocaleDateString()}</td>
+                    <td>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => patchUser(u._id, { active: u.active === false })}
+                        >
+                          {u.active === false ? "Activate" : "Deactivate"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() =>
+                            patchUser(u._id, {
+                              role: u.role === "admin" ? "user" : "admin",
+                            })
+                          }
+                        >
+                          {u.role === "admin" ? "Make user" : "Make admin"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => deleteUser(u._id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
       )}
 
       {/* ================= ITEMS ================= */}
       {tab === "items" && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th>Owner</th>
-                <th>Location</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((i) => (
-                <tr key={i._id}>
-                  <td>
-                    <strong>{i.title}</strong>
-                    <div className="item-meta">{i.category || "Other"}</div>
-                  </td>
-                  <td>
-                    <span className={`badge ${i.type === "lost" ? "badge-lost" : "badge-found"}`}>
-                      {i.type}
-                    </span>
-                  </td>
-                  <td>
-                    <span
-                      className={`badge ${
-                        i.status === "returned"
-                          ? "badge-returned"
-                          : i.status === "reserved"
-                            ? "badge-brand"
-                            : ""
-                      }`}
-                    >
-                      {i.status}
-                    </span>
-                  </td>
-                  <td>
-                    {i.owner?.name || "User"}
-                    <div className="item-meta">{i.owner?.email || ""}</div>
-                  </td>
-                  <td>
-                    {i.location}
-                    {i.district ? `, ${i.district}` : ""}
-                  </td>
-                  <td>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() =>
-                          patchItem(i._id, {
-                            status: i.status === "returned" ? "open" : "returned",
-                          })
-                        }
-                      >
-                        {i.status === "returned" ? "Reopen" : "Mark returned"}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={() => deleteItem(i._id)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
+        loading ? (
+          <div className="card card-pad">Loading items...</div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            title="No active items reported yet"
+            subtitle="Lost and found reports currently open on the platform will appear here. Delivered items move to Delivered / Archive."
+          />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th>Owner</th>
+                  <th>Location</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {items.map((i) => (
+                  <tr key={i._id}>
+                    <td>
+                      <strong>{i.title}</strong>
+                      <div className="item-meta">{i.category || "Other"}</div>
+                    </td>
+                    <td>
+                      <span className={`badge ${i.type === "lost" ? "badge-lost" : "badge-found"}`}>
+                        {i.type}
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        className={`badge ${
+                          i.status === "returned"
+                            ? "badge-returned"
+                            : i.status === "reserved"
+                              ? "badge-brand"
+                              : ""
+                        }`}
+                      >
+                        {i.status}
+                      </span>
+                    </td>
+                    <td>
+                      {i.owner?.name || "User"}
+                      <div className="item-meta">{i.owner?.email || ""}</div>
+                    </td>
+                    <td>
+                      {i.location}
+                      {i.district ? `, ${i.district}` : ""}
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() =>
+                            patchItem(i._id, {
+                              status: i.status === "returned" ? "open" : "returned",
+                            })
+                          }
+                        >
+                          {i.status === "returned" ? "Reopen" : "Mark returned"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => deleteItem(i._id)}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
       )}
 
       {/* ================= REPORTS ================= */}
       {tab === "reports" && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Reporter</th>
-                <th>Reported user</th>
-                <th>Item</th>
-                <th>Reason</th>
-                <th>Details</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reports.map((r) => (
-                <tr key={r._id}>
-                  <td>
-                    {r.reporter?.name || "User"}
-                    <div className="item-meta">{r.reporter?.email || ""}</div>
-                  </td>
-                  <td>
-                    {r.reportedUser?.name || "-"}
-                    <div className="item-meta">{r.reportedUser?.email || ""}</div>
-                  </td>
-                  <td>{r.item?.title || "-"}</td>
-                  <td>{r.reason}</td>
-                  <td>{r.details || "-"}</td>
-                  <td>
-                    <span
-                      className={`badge ${
-                        r.status === "open"
-                          ? "badge-lost"
-                          : r.status === "resolved"
-                            ? "badge-returned"
-                            : ""
-                      }`}
-                    >
-                      {r.status}
-                    </span>
-                  </td>
-                  <td>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => patchReport(r._id, "resolved")}
-                      >
-                        Resolve
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => patchReport(r._id, "dismissed")}
-                      >
-                        Dismiss
-                      </button>
-                    </div>
-                  </td>
+        loading ? (
+          <div className="card card-pad">Loading reports...</div>
+        ) : reports.length === 0 ? (
+          <EmptyState
+            title="No user reports yet"
+            subtitle="Nothing has been flagged for fake posts, spam, or scam attempts. Reported posts and users will show up here for moderation."
+          />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Reporter</th>
+                  <th>Reported user</th>
+                  <th>Item</th>
+                  <th>Reason</th>
+                  <th>Details</th>
+                  <th>Status</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {reports.map((r) => (
+                  <tr key={r._id}>
+                    <td>
+                      {r.reporter?.name || "User"}
+                      <div className="item-meta">{r.reporter?.email || ""}</div>
+                    </td>
+                    <td>
+                      {r.reportedUser?.name || "-"}
+                      <div className="item-meta">{r.reportedUser?.email || ""}</div>
+                    </td>
+                    <td>{r.item?.title || "-"}</td>
+                    <td>{r.reason}</td>
+                    <td>{r.details || "-"}</td>
+                    <td>
+                      <span
+                        className={`badge ${
+                          r.status === "open"
+                            ? "badge-lost"
+                            : r.status === "resolved"
+                              ? "badge-returned"
+                              : ""
+                        }`}
+                      >
+                        {r.status}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => patchReport(r._id, "resolved")}
+                        >
+                          Resolve
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => patchReport(r._id, "dismissed")}
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
       )}
 
       {/* ================= CLAIMS ================= */}
       {tab === "claims" && (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th>Reporter</th>
-                <th>Claimant</th>
-                <th>Verification</th>
-                <th>Status</th>
-                <th>Characteristics</th>
-                <th>Note</th>
-              </tr>
-            </thead>
-            <tbody>
-              {claims.map((c) => (
-                <tr key={c._id}>
-                  <td>
-                    <strong>{c.item?.title || "-"}</strong>
-                    <div className="item-meta">
-                      {c.item?.type} · {c.item?.status}
-                    </div>
-                  </td>
-                  <td>
-                    {c.item?.owner?.name || "-"}
-                    <div className="item-meta">{c.item?.owner?.email || ""}</div>
-                  </td>
-                  <td>
-                    {c.claimant?.name || "-"}
-                    <div className="item-meta">{c.claimant?.email || ""}</div>
-                  </td>
-                  <td>
-                    {c.autoMatchTotal > 0 ? (
+        loading ? (
+          <div className="card card-pad">Loading claims...</div>
+        ) : claims.length === 0 ? (
+          <EmptyState
+            title="No claims or finder submissions yet"
+            subtitle="When someone clicks 'This is mine' or 'I found it' and answers security questions, their verification details will appear here."
+          />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Reporter</th>
+                  <th>Claimant</th>
+                  <th>Verification</th>
+                  <th>Status</th>
+                  <th>Characteristics</th>
+                  <th>Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                {claims.map((c) => (
+                  <tr key={c._id}>
+                    <td>
+                      <strong>{c.item?.title || "-"}</strong>
+                      <div className="item-meta">
+                        {c.item?.type} · {c.item?.status}
+                      </div>
+                    </td>
+                    <td>
+                      {c.item?.owner?.name || "-"}
+                      <div className="item-meta">{c.item?.owner?.email || ""}</div>
+                    </td>
+                    <td>
+                      {c.claimant?.name || "-"}
+                      <div className="item-meta">{c.claimant?.email || ""}</div>
+                    </td>
+                    <td>
+                      {c.autoMatchTotal > 0 ? (
+                        <span
+                          className={`badge ${
+                            c.autoMatchCount === c.autoMatchTotal
+                              ? "badge-returned"
+                              : "badge-match"
+                          }`}
+                        >
+                          {c.autoMatchCount}/{c.autoMatchTotal} secret matched
+                        </span>
+                      ) : (
+                        <span className="item-meta">No secret Qs</span>
+                      )}
+                      {c.reportedScam && (
+                        <div style={{ marginTop: 4 }}>
+                          <span className="badge badge-lost">Scam reported</span>
+                        </div>
+                      )}
+                    </td>
+                    <td>
                       <span
                         className={`badge ${
-                          c.autoMatchCount === c.autoMatchTotal
+                          c.status === "approved"
                             ? "badge-returned"
-                            : "badge-match"
+                            : c.status === "rejected"
+                              ? "badge-lost"
+                              : "badge-brand"
                         }`}
                       >
-                        {c.autoMatchCount}/{c.autoMatchTotal} secret matched
+                        {c.status}
                       </span>
-                    ) : (
-                      <span className="item-meta">No secret Qs</span>
-                    )}
-                    {c.reportedScam && (
-                      <div style={{ marginTop: 4 }}>
-                        <span className="badge badge-lost">Scam reported</span>
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    <span
-                      className={`badge ${
-                        c.status === "approved"
-                          ? "badge-returned"
-                          : c.status === "rejected"
-                            ? "badge-lost"
-                            : "badge-brand"
-                      }`}
-                    >
-                      {c.status}
-                    </span>
-                  </td>
-                  <td>{c.characteristics}</td>
-                  <td>{c.reviewNote || "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    </td>
+                    <td>{c.characteristics}</td>
+                    <td>{c.reviewNote || "-"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
       )}
 
       {/* ================= DELIVERED / ARCHIVE ================= */}
@@ -834,11 +895,10 @@ export default function Admin({ user }) {
           {loading ? (
             <div className="card card-pad">Loading archive...</div>
           ) : archives.length === 0 ? (
-            <div className="card card-pad">
-              <p className="item-meta" style={{ margin: 0 }}>
-                No delivered items in this range.
-              </p>
-            </div>
+            <EmptyState
+              title="No delivered items in this range"
+              subtitle="Completed handovers are removed from public listing, compressed with gzip, and saved here."
+            />
           ) : (
             <div className="table-wrap">
               <table>
@@ -985,38 +1045,38 @@ export default function Admin({ user }) {
 
           <section style={{ display: "grid", gap: 12, alignContent: "start" }}>
             <h3 style={{ margin: 0 }}>Published ({announcements.length})</h3>
-            {announcements.length === 0 && (
-              <div className="card card-pad">
-                <p className="item-meta" style={{ margin: 0 }}>
-                  No announcements published yet.
-                </p>
-              </div>
-            )}
-            {announcements.map((a) => (
-              <div key={a._id} className="card card-pad">
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 10,
-                  }}
-                >
-                  <strong>{a.title}</strong>
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    onClick={() => deleteAnnouncement(a._id)}
+            {announcements.length === 0 ? (
+              <EmptyState
+                title="No announcements published"
+                subtitle="Publish a notice on the left and it will appear at the top of the Home page."
+              />
+            ) : (
+              announcements.map((a) => (
+                <div key={a._id} className="card card-pad">
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 10,
+                    }}
                   >
-                    Delete
-                  </button>
+                    <strong>{a.title}</strong>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => deleteAnnouncement(a._id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                  <p style={{ margin: "8px 0", fontSize: ".9rem" }}>{a.body}</p>
+                  <span className="item-meta">
+                    {new Date(a.createdAt).toLocaleString()}
+                  </span>
                 </div>
-                <p style={{ margin: "8px 0", fontSize: ".9rem" }}>{a.body}</p>
-                <span className="item-meta">
-                  {new Date(a.createdAt).toLocaleString()}
-                </span>
-              </div>
-            ))}
+              ))
+            )}
           </section>
         </div>
       )}
