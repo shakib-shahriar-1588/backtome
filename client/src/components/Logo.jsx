@@ -35,7 +35,7 @@ export default function Logo({ height = 40, className = "" }) {
         </linearGradient>
       </defs>
 
-      {/* "BackT" — uses CSS variable so it is white in dark mode and navy in light mode */}
+      {/* "BackT" inherits theme text color: white in dark mode, navy in light mode */}
       <text
         x="4"
         y="64"
@@ -44,8 +44,7 @@ export default function Logo({ height = 40, className = "" }) {
         fontFamily="'Plus Jakarta Sans', 'Poppins', system-ui, sans-serif"
         textLength="140"
         lengthAdjust="spacingAndGlyphs"
-        fill="var(--logo-back, #ffffff)"
-        style={{ fill: "var(--logo-back, #ffffff)" }}
+        fill="currentColor"
       >
         BackT
       </text>

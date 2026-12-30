@@ -1582,28 +1582,31 @@ th {
     padding: 6px 0;
   }
   /* ================= Custom BackToMe Logo ================= */
-/* ================= Custom BackToMe Logo ================= */
-:root,
-[data-theme="dark"] {
-  --logo-back: #ffffff;
-}
-
-[data-theme="light"] {
-  --logo-back: #181c47;
-}
-
 .brand {
   padding: 2px 0;
   line-height: 0;
   display: inline-flex;
   align-items: center;
+  color: var(--text);
 }
 
 .brand:hover .backtome-logo {
   filter: brightness(1.06);
 }
 
+.backtome-logo {
+  color: var(--text);
+}
+
 .backtome-logo text:first-of-type {
-  fill: var(--logo-back, #ffffff) !important;
+  fill: var(--text) !important;
+}
+
+[data-theme="dark"] .backtome-logo text:first-of-type {
+  fill: #ffffff !important;
+}
+
+[data-theme="light"] .backtome-logo text:first-of-type {
+  fill: #181c47 !important;
 }
 }
