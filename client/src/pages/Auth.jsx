@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
+import Logo from "../components/Logo.jsx";
 
 export default function Auth({ isRegister, onLogin }) {
   const navigate = useNavigate();
@@ -33,14 +34,11 @@ export default function Auth({ isRegister, onLogin }) {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-icon-box">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 14 4 9l5-5" />
-            <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-          </svg>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
+          <Logo height={52} />
         </div>
 
-        <h1 style={{ fontSize: "1.4rem", textAlign: "center", marginBottom: 18 }}>
+        <h1 style={{ fontSize: "1.35rem", textAlign: "center", marginBottom: 18 }}>
           What’s lost can find its way back.
         </h1>
 

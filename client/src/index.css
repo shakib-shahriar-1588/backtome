@@ -1586,4 +1586,18 @@ th {
 
   .stepper { flex-direction: column; }
   .wizard-actions { flex-direction: column-reverse; }
+  /* ================= Custom BackToMe Logo ================= */
+.backtome-logo .logo-text-back {
+  fill: #161b40;
+}
+[data-theme="dark"] .backtome-logo .logo-text-back {
+  fill: #ffffff;
+}
+.brand {
+  padding: 2px 0;
+  line-height: 0;
+}
+.brand:hover .backtome-logo {
+  filter: brightness(1.06);
+}
 }
